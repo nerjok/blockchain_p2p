@@ -3,7 +3,6 @@ import Hyperswarm from "hyperswarm";
 import getPort, { portNumbers } from "get-port";
 import { CronJob } from "cron";
 import express from "express";
-import bodyParser from "body-parser";
 import * as chain from "./chain.js";
 import * as wallet from "./wallet.js";
 
@@ -25,7 +24,7 @@ chain.createDb(myPeerId.toString("hex"));
 // Server setup
 let initHttpServer = (http_port) => {
   let app = express();
-  app.use(bodyParser.json());
+  app.use(express.json());
   app.get("/blocks", (req, res) => res.send(JSON.stringify(chain.blockchain)));
   app.get("/getBlock", (req, res) => {
     let blockIndex = req.query.index;

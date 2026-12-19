@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import CryptoJS from "crypto-js";
+import crypto from "node:crypto";
 import { Level } from "level";
 import { Block, BlockHeader } from "./block.js";
 
@@ -65,7 +65,7 @@ export const generateNextBlock = (txns) => {
     prevMerkleRoot = prevBlock.blockHeader.merkleRoot,
     nextIndex = prevBlock.index + 1,
     nextTime = now(),
-    nextMerkleRoot = CryptoJS.SHA256(1 + prevMerkleRoot + nextTime).toString();
+    nextMerkleRoot = crypto.createHash("sha256").update(1 + prevMerkleRoot + nextTime).digest("hex");
 
   const blockHeader = new BlockHeader(
     1,
