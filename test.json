@@ -1,0 +1,23 @@
+{
+  "dns": {
+    "server": [
+        "discovery1.datprotocol.com", 
+        "discovery2.datprotocol.com"],
+    "domain": "dat.local"
+  },
+  "dht": {
+    "bootstrap": [
+      "bootstrap1.datprotocol.com:6881",
+      "bootstrap2.datprotocol.com:6881",
+      "bootstrap3.datprotocol.com:6881",
+      "bootstrap4.datprotocol.com:6881"
+    ]
+  },
+  "id": {
+    "type": "Buffer",
+    "data": [
+      0, 215, 208, 75, 25, 94, 152, 140, 183, 246, 77, 194, 139, 227, 167, 32,
+      54, 205, 139, 115, 13, 174, 234, 31, 92, 248, 143, 44, 222, 20, 167, 18
+    ]
+  }
+}

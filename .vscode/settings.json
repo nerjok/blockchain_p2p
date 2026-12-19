@@ -1,0 +1,8 @@
+{
+  "logViewer.watch": [
+    {
+      "title": "p2p logs",
+      "pattern": "${workspaceFolder}/*.log"
+    }
+  ]
+}
