@@ -1,11 +1,12 @@
-let EC = require('elliptic').ec,
-    fs = require('fs'),
-    path = require('path');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import elliptic from 'elliptic';
 
-const ec = new EC('secp256k1'),
-    privateKeyLocation = __dirname + '/wallet/private_key';
+const ec = new elliptic.ec('secp256k1'),
+    privateKeyLocation = import.meta.dirname + '/wallet/private_key';
 
-exports.initWallet = () => {
+export const initWallet = () => {
     let privateKey;
     if (fs.existsSync(privateKeyLocation)) {
         const buffer = fs.readFileSync(privateKeyLocation, 'utf8');
@@ -27,6 +28,7 @@ const generatePrivateKey = () => {
     return privateKey.toString(16, 64); // always 64 hex chars (keeps leading zeros)
 };
 
-let wallet = this;
-let retVal = wallet.initWallet();
-console.log(JSON.stringify(retVal));
+// Only when run directly (`node wallet.js`), not when imported by p2p.js
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    console.log(JSON.stringify(initWallet()));
+}

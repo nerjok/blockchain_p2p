@@ -1,26 +1,14 @@
-/*
- * Copyright 2018 Elad Elrom, All Rights Reserved.
- * Code licensed under the BSD License:
- * @author Elad Elrom <elad.ny...gmail.com>
- */
-'use strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import * as logger from '../logger.js';
 
-let base = require('../base'),
-    logger = require('../logger');
-
-function Version() {}
-
-Version.DETAILS = {
+export default {
     alias: 'v',
-    description: 'Version.',
-};
+    description: 'Show the version.',
 
-Version.prototype.run = function() {
-    base.asyncReadPackages(this.printVersion)
+    run: async () => {
+        const pkgPath = path.join(import.meta.dirname, '..', '..', 'package.json'),
+            pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+        logger.log(`${pkg.name} ${pkg.version}`);
+    },
 };
-
-Version.prototype.printVersion = function(pkg) {
-    logger.log(pkg.name + ' ' + pkg.version)
-};
-
-exports.Impl = Version;

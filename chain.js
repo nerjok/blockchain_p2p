@@ -1,20 +1,19 @@
-const { Block, BlockHeader } = require("./block.js");
-const moment = require("moment"),
-  CryptoJS = require("crypto-js"),
-  { Level } = require("level"),
-  fs = require("fs");
+import fs from "node:fs";
+import CryptoJS from "crypto-js";
+import { Level } from "level";
+import { Block, BlockHeader } from "./block.js";
 
 let db;
 
-let createDb = (peerId) => {
-  const dir = __dirname + "/db/" + peerId;
+export const createDb = (peerId) => {
+  const dir = import.meta.dirname + "/db/" + peerId;
   const isNew = !fs.existsSync(dir);
   fs.mkdirSync(dir, { recursive: true });
   db = new Level(dir);
   if (isNew) storeBlock(getGenesisBlock());
 };
 
-// Current time as a Unix timestamp in seconds (same as moment().unix())
+// Current time as a Unix timestamp in seconds
 const now = () => Math.floor(Date.now() / 1000);
 
 const getGenesisBlock = () => {
@@ -27,7 +26,7 @@ const getGenesisBlock = () => {
   return new Block(blockHeader, 0, null);
 };
 
-const getLatestBlock = () => blockchain[blockchain.length - 1];
+export const getLatestBlock = () => blockchain[blockchain.length - 1];
 
 let storeBlock = (newBlock) => {
   db.put(newBlock.index, JSON.stringify(newBlock))
@@ -35,7 +34,7 @@ let storeBlock = (newBlock) => {
     .catch((err) => console.log("Ooops!", err)); // some kind of I/O error
 };
 
-const addBlock = (newBlock) => {
+export const addBlock = (newBlock) => {
   const prevBlock = getLatestBlock();
   if (
     prevBlock.index < newBlock.index &&
@@ -47,25 +46,25 @@ const addBlock = (newBlock) => {
   }
 };
 
-const getBlock = (index) => {
+export const getBlock = (index) => {
   if (blockchain.length - 1 >= index) return blockchain[index];
   else return null;
 };
 
-let getDbBlock = (index, res) => {
+export const getDbBlock = (index, res) => {
   db.get(index)
     .then((value) => res.send(value ?? JSON.stringify({ error: "Block not found" })))
     .catch((err) => res.send(JSON.stringify(err)));
 };
 
 
-const blockchain = [getGenesisBlock()];
+export const blockchain = [getGenesisBlock()];
 
-const generateNextBlock = (txns) => {
+export const generateNextBlock = (txns) => {
   const prevBlock = getLatestBlock(),
     prevMerkleRoot = prevBlock.blockHeader.merkleRoot,
     nextIndex = prevBlock.index + 1,
-    nextTime = moment().unix(),
+    nextTime = now(),
     nextMerkleRoot = CryptoJS.SHA256(1 + prevMerkleRoot + nextTime).toString();
 
   const blockHeader = new BlockHeader(
@@ -78,14 +77,4 @@ const generateNextBlock = (txns) => {
   blockchain.push(newBlock);
   storeBlock(newBlock);
   return newBlock;
-};
-
-module.exports = {
-  addBlock,
-  getBlock,
-  blockchain,
-  getLatestBlock,
-  generateNextBlock,
-  createDb,
-  getDbBlock
 };

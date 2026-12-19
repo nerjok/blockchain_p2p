@@ -1,50 +1,19 @@
 /*
- * Copyright 2018 Elad Elrom, All Rights Reserved.
- * Code licensed under the BSD License:
- * @author Elad Elrom <elad.ny...gmail.com>
+ * Based on Elad Elrom's blockchain CLI (BSD License).
  */
-'use strict';
+import { get, parsePort, portOption, print } from '../client.js';
 
-let logger = require('../logger');
-
-function Wallet(options) {
-    this.options = options;
-}
-
-Wallet.DETAILS = {
+export default {
     alias: 'w',
-    description: 'wallet',
-    commands: ['create'],
+    description: "Show the node's wallet (created on first use).",
+    usage: ['wallet --create [port]  create the wallet if needed and show its public key'],
     options: {
-        create: Boolean
+        create: { type: 'boolean', short: 'c', description: 'create or load the wallet' },
+        port: portOption,
     },
-    shorthands: {
-        c: ['--create']
-    },
-    payload: function(payload, options) {
-        options.start = true;
+
+    run: async ({ values, positionals }) => {
+        if (!values.create) throw new Error("use --create. Run 'cli help wallet' for usage.");
+        print(await get(parsePort(values.port ?? positionals[0]), '/getWallet'));
     },
 };
-
-Wallet.prototype.run = function() {
-    let instance = this,
-        options = instance.options;
-
-    if (options.create) {
-        instance.runCmd('curl http://localhost:' + options.argv.original[2] + '/getWallet');
-    }
-};
-
-Wallet.prototype.runCmd = function(cmd) {
-    const { exec } = require('child_process');
-    logger.log(cmd);
-    exec(cmd, (err, stdout, stderr) => {
-        if (err) {
-            logger.log(`err: ${err}`);
-            return;
-        }
-        logger.log(`stdout: ${stdout}`);
-    });
-};
-
-exports.Impl = Wallet;

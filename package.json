@@ -2,30 +2,22 @@
   "name": "p2p",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "start": "node ./bin/www"
+    "start": "node p2p.js"
   },
   "dependencies": {
-    "async": "^3.2.6",
-    "babel-polyfill": "^6.26.0",
     "body-parser": "^2.4.0",
-    "colors": "^1.4.0",
-    "cookie-parser": "~1.4.4",
     "cron": "^5.0.0",
     "crypto": "^1.0.1",
     "crypto-js": "^4.2.0",
-    "dat-swarm-defaults": "^1.0.3",
-    "debug": "~2.6.9",
-    "discovery-swarm": "^6.1.0",
     "elliptic": "^6.6.1",
     "express": "~4.16.1",
     "get-port": "^7.2.0",
-    "handlebars": "^4.7.10",
-    "http-errors": "~1.6.3",
-    "level": "^10.0.0",
-    "moment": "^2.31.0",
-    "morgan": "~1.9.1",
-    "pug": "2.0.0-beta11",
-    "update-notifier": "^7.3.1"
+    "hyperswarm": "^4.17.2",
+    "level": "^10.0.0"
+  },
+  "bin": {
+    "cli": "bin/cli.js"
   }
 }

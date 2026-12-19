@@ -1,12 +1,11 @@
-const crypto = require("crypto"),
-  Swarm = require("discovery-swarm"),
-  defaults = require("dat-swarm-defaults"),
-  { default: getPort } = require("get-port"),
-  chain = require("./chain"),
-  CronJob = require("cron").CronJob,
-  express = require('express'),
-  bodyParser = require('body-parser'),
-  wallet = require('./wallet');
+import crypto from "node:crypto";
+import Hyperswarm from "hyperswarm";
+import getPort, { portNumbers } from "get-port";
+import { CronJob } from "cron";
+import express from "express";
+import bodyParser from "body-parser";
+import * as chain from "./chain.js";
+import * as wallet from "./wallet.js";
 
 // Channel setup
 const peers = {};
@@ -15,39 +14,34 @@ let channel = "myBlockchain";
 let registeredMiners = [];
 let lastBlockMinedBy = null;
 
-// Setup peer ID
-const myPeerId = crypto.randomBytes(32);
+// Peer setup: Hyperswarm creates a keypair; its public key is our peer ID
+const swarm = new Hyperswarm();
+const myPeerId = swarm.keyPair.publicKey;
 console.log("myPeerId: " + myPeerId.toString("hex"));
 
 // Create DB
-chain.createDb(myPeerId.toString('hex'));
+chain.createDb(myPeerId.toString("hex"));
 
 // Server setup
-let initHttpServer = (port) => {
-    let http_port = '80' + port.toString().slice(-2);
-    let app = express();
-    app.use(bodyParser.json());
-    app.get('/blocks', (req, res) => res.send(JSON.stringify( chain.blockchain )));
-    app.get('/getBlock', (req, res) => {
-        let blockIndex = req.query.index;
-        res.send(chain.blockchain[blockIndex]);
-    });
-    app.get('/getDBBlock', (req, res) => {
-        let blockIndex = req.query.index;
-        chain.getDbBlock(blockIndex, res);
-    });
-    app.get('/getWallet', (req, res) => {
-        res.send(wallet.initWallet());
-    });
-    app.listen(http_port, () => console.log('Listening http on port: ' + http_port));
+let initHttpServer = (http_port) => {
+  let app = express();
+  app.use(bodyParser.json());
+  app.get("/blocks", (req, res) => res.send(JSON.stringify(chain.blockchain)));
+  app.get("/getBlock", (req, res) => {
+    let blockIndex = req.query.index;
+    res.send(chain.blockchain[blockIndex]);
+  });
+  app.get("/getDBBlock", (req, res) => {
+    let blockIndex = req.query.index;
+    chain.getDbBlock(blockIndex, res);
+  });
+  app.get("/getWallet", (req, res) => {
+    res.send(wallet.initWallet());
+  });
+  app.listen(http_port, () =>
+    console.log("Listening http on port: " + http_port),
+  );
 };
-
-// Peer configuration
-const config = defaults({
-  id: myPeerId,
-});
-console.log("config: " + JSON.stringify(config));
-const swarm = Swarm(config);
 
 //Message type
 let MessageType = {
@@ -59,26 +53,17 @@ let MessageType = {
 };
 
 (async () => {
-  // Keep port alive for 10 minutes
-  const port = await getPort();
-  swarm.listen(port);
+  // http server: first free port from 8000 up
+  const httpPort = await getPort({ port: portNumbers(8000, 8099) });
+  initHttpServer(httpPort);
 
-  //http server
-  initHttpServer(port);
-
-  console.log("Listening port: " + port);
-  swarm.join(channel);
   swarm.on("connection", (conn, info) => {
     const seq = connSeq;
-    const peerId = info.id.toString("hex");
+    const peerId = info.publicKey.toString("hex");
     console.log(`Connected #${seq} to peer: ${peerId}`);
-    if (info.initiator) {
-      try {
-        conn.setKeepAlive(true, 600);
-      } catch (exception) {
-        console.log("exception", exception);
-      }
-    }
+
+    // Without an error listener, a peer dropping the connection crashes the process
+    conn.on("error", (err) => console.log(`Connection ${seq} error: ${err.message}`));
 
     // Then message received from peer
     // TCP is a byte stream: one "data" chunk can hold part of a message or
@@ -196,14 +181,23 @@ let MessageType = {
     peers[peerId].seq = seq;
     connSeq++;
   });
+
+  // The channel name is hashed into a 32-byte topic; peers on the same topic find each other
+  const topic = crypto.createHash("sha256").update(channel).digest();
+  const discovery = swarm.join(topic, { server: true, client: true });
+  await discovery.flushed(); // announced on the DHT
+  console.log("Joined channel: " + channel);
 })();
 
-// Send test message to peers
-// setTimeout(function () {
-//   writeMessageToPeers("hello", null);
-// }, 10000);
+// Leave the DHT cleanly on Ctrl+C
+process.on("SIGINT", async () => {
+  console.log("Shutting down...");
+  await swarm.destroy();
+  process.exit(0);
+});
 
-writeMessageToPeers = (type, data) => {
+
+const writeMessageToPeers = (type, data) => {
   for (let id in peers) {
     console.log("-------- writeMessageToPeers start -------- ");
     console.log("type: " + type + ", to: " + id);
@@ -212,7 +206,7 @@ writeMessageToPeers = (type, data) => {
   }
 };
 
-writeMessageToPeerToId = (toId, type, data) => {
+const writeMessageToPeerToId = (toId, type, data) => {
   for (let id in peers) {
     if (id === toId) {
       console.log("-------- writeMessageToPeerToId start-------- ");
@@ -224,7 +218,7 @@ writeMessageToPeerToId = (toId, type, data) => {
   }
 };
 
-sendMessage = (id, type, data) => {
+const sendMessage = (id, type, data) => {
   peers[id].conn.write(
     JSON.stringify({
       to: id,
@@ -254,30 +248,34 @@ setTimeout(function () {
   console.log("---------- Register my miner --------------");
 }, 7000);
 
-const job = new CronJob("30 * * * * *", function () {
-  let index = 0; // first block
-  if (lastBlockMinedBy) {
-    let newIndex = registeredMiners.indexOf(lastBlockMinedBy);
-    index = newIndex + 1 > registeredMiners.length - 1 ? 0 : newIndex + 1;
-  }
-  lastBlockMinedBy = registeredMiners[index];
-  console.log(
-    "-- REQUESTING NEW BLOCK FROM: " +
-      registeredMiners[index] +
-      ", index: " +
-      index,
-  );
-  console.log(JSON.stringify(registeredMiners));
+// Every minute at :30, the next registered miner (round-robin) creates a block
+const job = CronJob.from({
+  cronTime: "30 * * * * *",
+  start: true,
+  onTick: () => {
+    let index = 0; // first block
+    if (lastBlockMinedBy) {
+      let newIndex = registeredMiners.indexOf(lastBlockMinedBy);
+      index = newIndex + 1 > registeredMiners.length - 1 ? 0 : newIndex + 1;
+    }
+    lastBlockMinedBy = registeredMiners[index];
+    console.log(
+      "-- REQUESTING NEW BLOCK FROM: " +
+        registeredMiners[index] +
+        ", index: " +
+        index,
+    );
+    console.log(JSON.stringify(registeredMiners));
 
-  console.log("[allblocks] ", chain.blockchain.length);
-  if (registeredMiners[index] === myPeerId.toString("hex")) {
-    console.log("-----------create next block -----------------");
-    let newBlock = chain.generateNextBlock(null);
-    chain.addBlock(newBlock);
-    console.log(JSON.stringify(newBlock));
-    writeMessageToPeers(MessageType.RECEIVE_NEW_BLOCK, newBlock);
-    console.log(JSON.stringify(chain.blockchain));
-    console.log("-----------create next block -----------------");
-  }
+    console.log("[allblocks] ", chain.blockchain.length);
+    if (registeredMiners[index] === myPeerId.toString("hex")) {
+      console.log("-----------create next block -----------------");
+      let newBlock = chain.generateNextBlock(null);
+      chain.addBlock(newBlock);
+      console.log(JSON.stringify(newBlock));
+      writeMessageToPeers(MessageType.RECEIVE_NEW_BLOCK, newBlock);
+      console.log(JSON.stringify(chain.blockchain));
+      console.log("-----------create next block -----------------");
+    }
+  },
 });
-job.start();
